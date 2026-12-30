@@ -26,10 +26,10 @@ Run `mvn -B -f backend/pom.xml verify`. The build includes a health-controller s
 
 ## Jenkins deployment to EC2
 
-After the backend tests pass, Jenkins deploys builds from `main` to `65.0.138.37`. Before enabling the deploy stage:
+After the backend tests pass, Jenkins deploys builds from `main` to the EC2 private IP `172.31.4.40`. Before enabling the deploy stage:
 
 1. On EC2, clone this repository into `~/payroll-management-system`, create `.env` from `.env.example`, replace the secret placeholders, and verify Docker Compose is installed and the SSH user can run Docker.
 2. Add the EC2 deploy user's public key to `authorized_keys`. Allow SSH from the Jenkins agent to EC2 port 22.
-3. Ensure the Jenkins Credentials Binding plugin is installed. Create an **SSH Username with private key** credential named `ec2-deploy-key` and a **Secret file** credential named `ec2-known-hosts`. The known-hosts file must contain the EC2 host key verified through a trusted channel.
+3. Ensure the Jenkins Credentials Binding plugin is installed. Create an **SSH Username with private key** credential named `ec2-deploy-key` and a **Secret file** credential named `ec2-known-hosts`. The known-hosts file must include the verified SSH host-key entry for `172.31.4.40` (not only the public IP), obtained and checked through a trusted channel.
 
-The deploy stage only runs for `main`. It connects with strict host-key checking, verifies `.env` exists and has no example secret placeholders, fast-forward pulls `origin/main`, then runs `docker compose up -d --build`. Pull-request builds do not deploy.
+The deploy stage only runs for `main`. It connects to the private IP with strict host-key checking, verifies `.env` exists and has no example secret placeholders, fast-forward pulls `origin/main`, then runs `docker compose up -d --build`. Pull-request builds do not deploy. Allow SSH from the Jenkins agent to port 22 using an appropriately restricted security-group rule; do not expose SSH to all IPs.

@@ -61,7 +61,7 @@ pipeline {
               -o ConnectTimeout=15 \
               -o StrictHostKeyChecking=yes \
               -o UserKnownHostsFile="$EC2_KNOWN_HOSTS" \
-              "$EC2_DEPLOY_USER@65.0.138.37" 'set -eu
+              "$EC2_DEPLOY_USER@172.31.4.40" 'set -eu
                 cd "$HOME/payroll-management-system"
                 test -f .env || { echo "Missing deployment .env" >&2; exit 1; }
                 if grep -Eq "^(POSTGRES_PASSWORD|APP_JWT_SECRET|APP_ADMIN_PASSWORD)=replace-with-" .env; then
