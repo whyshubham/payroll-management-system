@@ -25,7 +25,7 @@ jobs:
       - name: Build, test, and generate coverage
         run: mvn -B -U -f backend/pom.xml verify
       - name: Analyze with SonarQube Cloud
-        uses: SonarSource/sonarqube-scan-action@v5
+        uses: SonarSource/sonarqube-scan-action@v6
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
