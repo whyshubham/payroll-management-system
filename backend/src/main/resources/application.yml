@@ -1,0 +1,22 @@
+server:
+  port: 8080
+
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://db:5432/payroll}
+    username: ${SPRING_DATASOURCE_USERNAME:payroll}
+    password: ${SPRING_DATASOURCE_PASSWORD:payroll}
+  jpa:
+    hibernate:
+      ddl-auto: update
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: true
+
+app:
+  jwt-secret: ${APP_JWT_SECRET:}
+  jwt-expiration-seconds: ${APP_JWT_EXPIRATION_SECONDS:43200}
+  admin:
+    username: ${APP_ADMIN_USERNAME:}
+    password: ${APP_ADMIN_PASSWORD:}

@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Payroll Management</title>
+  <style>
+    :root { color-scheme: light; font-family: system-ui, sans-serif; color: #172033; background: #f3f5f9; }
+    * { box-sizing: border-box; }
+    body { margin: 0; }
+    header { background: #14213d; color: white; padding: 1rem max(1rem, calc((100% - 1100px) / 2)); display: flex; justify-content: space-between; align-items: center; }
+    main { max-width: 1100px; margin: 2rem auto; padding: 0 1rem; }
+    section, .panel { background: white; padding: 1.25rem; border-radius: 12px; box-shadow: 0 3px 14px #18294b12; margin-bottom: 1.25rem; }
+    h1, h2 { margin-top: 0; } h2 { font-size: 1.15rem; }
+    form, .controls { display: flex; flex-wrap: wrap; gap: .65rem; align-items: end; }
+    label { display: grid; gap: .3rem; font-size: .85rem; }
+    input, select, button { font: inherit; padding: .6rem .7rem; border: 1px solid #ccd3df; border-radius: 7px; }
+    button { background: #2457c5; color: white; border: 0; cursor: pointer; }
+    button.secondary { background: #526179; } button.danger { background: #a32d39; }
+    table { width: 100%; border-collapse: collapse; margin-top: .9rem; }
+    th, td { padding: .65rem .5rem; border-bottom: 1px solid #e8ebf0; text-align: left; }
+    .message { color: #a32d39; min-height: 1.5rem; } .muted { color: #647087; }
+    [hidden] { display: none !important; }
+    @media (max-width: 650px) { table { font-size: .84rem; } th, td { padding: .45rem .25rem; } }
+  </style>
+</head>
+<body>
+  <header><strong>Payroll Management</strong><button id="logout" class="secondary" hidden>Sign out</button></header>
+  <main>
+    <p id="message" class="message" role="status"></p>
+    <section id="login-panel">
+      <h1>Administrator sign in</h1>
+      <form id="login-form">
+        <label>Username<input name="username" autocomplete="username" required></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+        <button>Sign in</button>
+      </form>
+    </section>
+    <div id="dashboard" hidden>
+      <section>
+        <h2>Add employee</h2>
+        <form id="employee-form">
+          <label>Name<input name="name" required maxlength="120"></label>
+          <label>Email<input name="email" type="email" required maxlength="254"></label>
+          <label>Position<input name="position" required maxlength="120"></label>
+          <label>Monthly salary<input name="monthlySalary" type="number" min=".01" step=".01" required></label>
+          <button>Add employee</button>
+        </form>
+        <div id="employees"></div>
+      </section>
+      <section>
+        <h2>Attendance</h2>
+        <form id="attendance-form">
+          <label>Employee<select name="employeeId" required></select></label>
+          <label>Date<input name="workDate" type="date" required></label>
+          <label>Status<select name="status"><option>PRESENT</option><option>ABSENT</option><option>LEAVE</option></select></label>
+          <button>Save attendance</button>
+        </form>
+        <div class="controls" style="margin-top:1rem">
+          <label>Month<input id="attendance-month" type="month" required></label>
+          <button id="load-attendance" class="secondary">Load attendance</button>
+        </div>
+        <div id="attendance"></div>
+      </section>
+      <section>
+        <h2>Compensation / payslips</h2>
+        <div class="controls">
+          <label>Payroll month<input id="payroll-month" type="month" required></label>
+          <button id="run-payroll">Calculate payroll</button>
+          <button id="load-payroll" class="secondary">View payslips</button>
+        </div>
+        <div id="payroll"></div>
+        <p class="muted">Payroll is prorated by recorded PRESENT/LEAVE weekdays in the selected month.</p>
+      </section>
+    </div>
+  </main>
+  <script>
+    const tokenKey = "payroll-token";
+    const token = () => sessionStorage.getItem(tokenKey);
+    const message = (text = "") => { document.querySelector("#message").textContent = text; };
+    async function api(path, options = {}) {
+      const headers = { "Content-Type": "application/json", ...(options.headers || {}) };
+      if (token()) headers.Authorization = `Bearer ${token()}`;
+      const response = await fetch(`/api${path}`, { ...options, headers });
+      if (response.status === 401 || response.status === 403) {
+        sessionStorage.removeItem(tokenKey);
+        showLoggedOut();
+      }
+      if (!response.ok) {
+        const detail = await response.json().catch(() => ({}));
+        throw new Error(detail.detail || detail.message || `Request failed (${response.status})`);
+      }
+      return response.status === 204 ? null : response.json();
+    }
+    function showLoggedOut() {
+      document.querySelector("#login-panel").hidden = false;
+      document.querySelector("#dashboard").hidden = true;
+      document.querySelector("#logout").hidden = true;
+    }
+    function showDashboard() {
+      document.querySelector("#login-panel").hidden = true;
+      document.querySelector("#dashboard").hidden = false;
+      document.querySelector("#logout").hidden = false;
+      refreshEmployees();
+    }
+    function table(headers, rows) {
+      if (!rows.length) return "<p class='muted'>No records yet.</p>";
+      return `<table><thead><tr>${headers.map(x => `<th>${x}</th>`).join("")}</tr></thead><tbody>${rows.join("")}</tbody></table>`;
+    }
+    async function refreshEmployees() {
+      const list = await api("/employees");
+      document.querySelector("#employees").innerHTML = table(["Name", "Email", "Position", "Monthly salary", "Actions"],
+        list.map(e => `<tr><td>${escapeHtml(e.name)}</td><td>${escapeHtml(e.email)}</td><td>${escapeHtml(e.position)}</td><td>${Number(e.monthlySalary).toFixed(2)}</td><td><button class="danger" data-archive="${e.id}">Archive</button> <button class="danger" data-delete="${e.id}">Delete permanently</button></td></tr>`));
+      const select = document.querySelector("[name=employeeId]");
+      select.innerHTML = list.map(e => `<option value="${e.id}">${escapeHtml(e.name)}</option>`).join("");
+    }
+    function escapeHtml(value) {
+      return String(value).replace(/[&<>"']/g, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[char]));
+    }
+    document.querySelector("#login-form").addEventListener("submit", async event => {
+      event.preventDefault(); message("");
+      try {
+        const data = Object.fromEntries(new FormData(event.currentTarget));
+        const result = await api("/auth/login", { method: "POST", body: JSON.stringify(data) });
+        sessionStorage.setItem(tokenKey, result.token); event.currentTarget.reset(); showDashboard();
+      } catch (error) { message(error.message); }
+    });
+    document.querySelector("#logout").addEventListener("click", () => { sessionStorage.removeItem(tokenKey); showLoggedOut(); });
+    document.querySelector("#employee-form").addEventListener("submit", async event => {
+      event.preventDefault(); message("");
+      try {
+        const data = Object.fromEntries(new FormData(event.currentTarget));
+        data.monthlySalary = Number(data.monthlySalary);
+        await api("/employees", { method: "POST", body: JSON.stringify(data) });
+        event.currentTarget.reset(); await refreshEmployees();
+      } catch (error) { message(error.message); }
+    });
+    document.querySelector("#employees").addEventListener("click", async event => {
+      const id = event.target.dataset.archive || event.target.dataset.delete;
+      if (!id) return;
+      const hard = Boolean(event.target.dataset.delete);
+      if (!confirm(hard ? "Permanently delete this employee? This is blocked if payslips exist." : "Archive this employee?")) return;
+      try { await api(`/employees/${id}${hard ? "?hard=true" : ""}`, { method: "DELETE" }); await refreshEmployees(); }
+      catch (error) { message(error.message); }
+    });
+    document.querySelector("#attendance-form").addEventListener("submit", async event => {
+      event.preventDefault(); message("");
+      try {
+        const data = Object.fromEntries(new FormData(event.currentTarget));
+        data.employeeId = Number(data.employeeId);
+        await api("/attendance", { method: "POST", body: JSON.stringify(data) });
+        message("Attendance saved.");
+      } catch (error) { message(error.message); }
+    });
+    document.querySelector("#load-attendance").addEventListener("click", async () => {
+      try {
+        const month = document.querySelector("#attendance-month").value;
+        const [year, value] = month.split("-");
+        const from = `${month}-01`; const to = new Date(Date.UTC(Number(year), Number(value), 0)).toISOString().slice(0, 10);
+        const entries = await api(`/attendance?from=${from}&to=${to}`);
+        document.querySelector("#attendance").innerHTML = table(["Employee ID", "Date", "Status"],
+          entries.map(e => `<tr><td>${e.employeeId}</td><td>${e.workDate}</td><td>${e.status}</td></tr>`));
+      } catch (error) { message(error.message); }
+    });
+    async function loadPayroll(run) {
+      const month = document.querySelector("#payroll-month").value;
+      const rows = await api(`/payroll/${month}${run ? "/run" : ""}`, { method: run ? "POST" : "GET" });
+      document.querySelector("#payroll").innerHTML = table(["Employee ID", "Month", "Gross amount"],
+        rows.map(row => `<tr><td>${row.employeeId}</td><td>${row.payMonth}</td><td>${Number(row.amount).toFixed(2)}</td></tr>`));
+    }
+    document.querySelector("#run-payroll").addEventListener("click", async () => { try { await loadPayroll(true); } catch (error) { message(error.message); } });
+    document.querySelector("#load-payroll").addEventListener("click", async () => { try { await loadPayroll(false); } catch (error) { message(error.message); } });
+    const thisMonth = new Date().toISOString().slice(0, 7);
+    document.querySelector("#attendance-month").value = thisMonth;
+    document.querySelector("#payroll-month").value = thisMonth;
+    document.querySelector("#attendance-form [name=workDate]").value = new Date().toISOString().slice(0, 10);
+    if (token()) showDashboard();
+  </script>
+</body>
+</html>
