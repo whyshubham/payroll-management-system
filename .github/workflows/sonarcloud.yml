@@ -26,9 +26,8 @@ jobs:
         run: mvn -B -U -f backend/pom.xml verify
       - name: Analyze with SonarQube Cloud
         uses: SonarSource/sonarqube-scan-action@v6
-        env:
-          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         with:
+          sonar-token: ${{ secrets.SONAR_TOKEN }}
           args: >
             -Dsonar.projectKey=whyshubham_payroll-management-system
             -Dsonar.organization=whyshubham
