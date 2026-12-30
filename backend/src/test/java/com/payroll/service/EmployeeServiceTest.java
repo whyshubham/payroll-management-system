@@ -83,4 +83,18 @@ class EmployeeServiceTest {
         verify(attendance).deleteAllByEmployeeId(1L);
         verify(employees).delete(employee);
     }
+
+    @Test
+    void rejectsDeletingEmployeesWithPayslipsOrUnknownIds() {
+        Employee employee = new Employee("Ada", "ada@example.com", "Engineer", BigDecimal.valueOf(5000));
+        when(employees.findById(1L)).thenReturn(Optional.of(employee));
+        when(payrollRecords.existsByEmployeeId(1L)).thenReturn(true);
+
+        assertThatThrownBy(() -> service.remove(1L, true))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("payslips");
+        assertThatThrownBy(() -> service.remove(2L, false))
+                .isInstanceOf(ResponseStatusException.class)
+                .hasMessageContaining("not found");
+    }
 }
