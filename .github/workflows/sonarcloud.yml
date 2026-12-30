@@ -31,6 +31,6 @@ jobs:
         with:
           args: >
             -Dsonar.projectKey=whyshubham_payroll-management-system
-            -Dsonar.organization=sant-prasad-pathak
+            -Dsonar.organization=whyshubham
             -Dsonar.java.binaries=backend/target/classes
             -Dsonar.coverage.jacoco.xmlReportPaths=backend/target/site/jacoco/jacoco.xml
